@@ -376,8 +376,9 @@ body.resting main{padding-bottom:130px}
   <div class="card">
     <h2>Your data</h2>
     <p class="note" id="storeNote">Checking storage…</p>
-    <div class="row" style="flex-wrap:wrap;gap:8px"><button class="pri" id="bkSave" type="button">Download backup</button><button class="ghost" id="bkLoad" type="button">Restore from backup</button><button class="ghost" id="copyAll" type="button">Copy as CSV</button></div>
+    <div class="row" style="flex-wrap:wrap;gap:8px"><button class="pri" id="bkSave" type="button">Download backup</button><button class="ghost" id="bkLoad" type="button">Restore from file</button><button class="ghost" id="bkPaste" type="button">Paste backup</button><button class="ghost" id="copyAll" type="button">Copy as CSV</button></div>
     <input type="file" id="bkFile" accept="application/json,.json" hidden>
+    <div id="bkBox" hidden style="margin-top:10px"><label>Paste your backup here<textarea id="bkText" rows="4" placeholder="Touch and hold, then Paste"></textarea></label><div class="row" style="margin-top:8px"><button type="button" class="pri" id="bkGo" style="margin-left:auto">Restore</button></div></div>
     <p class="note" id="bkMsg"></p>
   </div>
   <form class="card" id="aiF">
@@ -1312,6 +1313,8 @@ $('#wiOut').addEventListener('click',e=>{
   wiDraft=[];$('#wiOut').innerHTML='';putMany(list);toast(`Saved ${list.length} weigh-in${list.length>1?'s':''}`);
 });
 
+if(0)$('#copyBk').onclick=async()=>{const d=JSON.stringify({app:'LifT',v:1,at:new Date().toISOString(),entries,goals,exnotes:exn,routines:myW});
+  try{await navigator.clipboard.writeText(d);toast('Backup copied: '+entries.length+' entries. Now paste it in the LifT app.')}catch{toast('Copy was blocked. Try again.')}};
 /* ---------- standalone: key + backup ---------- */
 $('#aiKey').value=lfGemini.key();
 $('#aiF').onsubmit=e=>{e.preventDefault();lfGemini.set($('#aiKey').value.trim());$('#aiMsg').textContent=$('#aiKey').value.trim()?'Saved on this phone.':'Key removed.'};
@@ -1320,15 +1323,18 @@ $('#aiTest').onclick=async()=>{lfGemini.set($('#aiKey').value.trim());$('#aiMsg'
 const bkData=()=>({app:'LifT',v:1,at:new Date().toISOString(),entries,goals,exnotes:exn,routines:myW});
 $('#bkSave').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(bkData())],{type:'application/json'}));a.download='lift-backup-'+today()+'.json';document.body.appendChild(a);a.click();a.remove();$('#bkMsg').textContent='Backup saved to your Downloads (Files app).'};
 $('#bkLoad').onclick=()=>$('#bkFile').click();
-$('#bkFile').onchange=async ev=>{const f=ev.target.files[0];ev.target.value='';if(!f)return;
-  try{const d=JSON.parse(await f.text());if(!Array.isArray(d.entries))throw 0;
+$('#bkFile').onchange=async ev=>{const f=ev.target.files[0];ev.target.value='';if(f)restoreBk(await f.text())};
+$('#bkPaste').onclick=async()=>{$('#bkBox').hidden=false;try{const t=await navigator.clipboard.readText();if(t&&t.includes('"entries"')){$('#bkText').value=t;return}}catch{}$('#bkText').focus()};
+$('#bkGo').onclick=()=>{restoreBk($('#bkText').value);};
+function restoreBk(text){
+  try{const d=JSON.parse(text);if(!Array.isArray(d.entries))throw 0;
     const ids=new Map(entries.map(e=>[e.id,e]));for(const e of d.entries)if(e&&e.id&&e.kind)ids.set(e.id,e);
     entries=[...ids.values()];saveLocal();
     if(d.goals){goals=Object.assign({},DEF,d.goals);ls.set(LG,goals)}
     if(d.exnotes){exn=Object.assign({},d.exnotes,exn);ls.set('lf.exnotes',exn)}
     if(Array.isArray(d.routines)&&d.routines.length){const have=new Set(myW.map(w=>w.id));myW=myW.concat(d.routines.filter(w=>!have.has(w.id)));ls.set('lf.routines',myW);renderMyW()}
-    render();$('#bkMsg').textContent=`Restored: ${d.entries.length} entries.`;toast('Backup restored')}
-  catch{$('#bkMsg').textContent='That file is not a LifT backup.'}};
+    render();$('#bkMsg').textContent=`Restored: ${d.entries.length} entries.`;$('#bkBox').hidden=true;$('#bkText').value='';toast('Backup restored')}
+  catch{$('#bkMsg').textContent='That is not a LifT backup. Copy it again from LifT in Claude.'}}
 
 route();render();renderSession();
 }
