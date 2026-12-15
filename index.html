@@ -397,7 +397,9 @@ body.resting main{padding-bottom:130px}
 
 <script>
 /* Standalone build: no Claude. Gemini stands in for Claude's sample(); storage is this phone's. */
-if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+if('serviceWorker' in navigator){let had=!!navigator.serviceWorker.controller,re=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!re){re=true;location.reload()}had=true});
+  addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update();document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update()})}).catch(()=>{}))}
 (()=>{
   const KEY='lf.gemini',MODELS=['gemini-flash-latest','gemini-2.5-flash','gemini-2.0-flash'];
   const key=()=>{try{return localStorage.getItem(KEY)||''}catch{return ''}};
